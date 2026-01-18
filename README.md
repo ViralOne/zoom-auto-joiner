@@ -16,17 +16,12 @@ Automatically join scheduled Zoom meetings at the right time without manual inte
 
 ## Installation
 
-### Prerequisites
-
-- Python 3.9 or higher
-- Zoom desktop client (recommended) or a web browser
-
 ### Install from source
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd zoom-meeting-auto-joiner
+git clone https://github.com/ViralOne/zoom-auto-joiner
+cd zoom-auto-joiner
 
 # Install the package
 pip install -e .
@@ -149,64 +144,6 @@ END:VCALENDAR
 
 The parser will extract Zoom URLs from the `DESCRIPTION` or `LOCATION` fields.
 
-## CLI Commands
-
-### Configuration
-
-```bash
-zoom-joiner config set-name "Your Name"    # Set display name
-zoom-joiner config set-audio muted         # Set audio (muted/unmuted)
-zoom-joiner config set-video off           # Set video (on/off)
-zoom-joiner config set-advance 2           # Set advance join time (minutes)
-zoom-joiner config set-method auto         # Set join method (auto/app/browser)
-zoom-joiner config show                    # Display current configuration
-```
-
-### Credentials
-
-```bash
-zoom-joiner creds set      # Store credentials
-zoom-joiner creds remove   # Remove stored credentials
-```
-
-### Schedule Management
-
-```bash
-zoom-joiner schedule load meetings.json    # Load schedule from file (JSON, CSV, or ICS)
-
-# Add a one-time meeting (needs full date)
-zoom-joiner schedule add \
-  --title "Team Review" \
-  --time "2026-01-20 14:00" \
-  --url "https://zoom.us/j/123456789?pwd=abc123"
-
-# Add a permanent/recurring meeting (only needs time!)
-zoom-joiner schedule add \
-  --title "Daily Standup" \
-  --time "09:00" \
-  --url "https://zoom.us/j/123" \
-  --password "abc123" \
-  --permanent
-
-zoom-joiner schedule list                  # View all scheduled meetings
-zoom-joiner schedule remove "Meeting Name" # Remove a specific meeting
-zoom-joiner schedule clear-past            # Remove past meetings
-zoom-joiner schedule clear-all             # Remove ALL meetings (with confirmation)
-```
-
-### Monitoring
-
-```bash
-zoom-joiner start    # Start the monitoring service
-zoom-joiner stop     # Stop the monitoring service
-zoom-joiner status   # Check service status
-zoom-joiner logs     # View recent logs
-zoom-joiner join "Meeting Name"  # Join a specific meeting immediately
-zoom-joiner history  # View meeting history (last 7 days)
-zoom-joiner history --days 30    # View last 30 days
-zoom-joiner history --meeting "Daily Standup"  # Filter by meeting name
-```
-
 ## How It Works
 
 1. **Schedule Loading**: Load your meeting schedule from a file or add meetings manually
@@ -220,104 +157,6 @@ zoom-joiner history --meeting "Daily Standup"  # Filter by meeting name
 6. **Duration Tracking**: Records join time, end time, and duration for each meeting
 7. **Automatic Cleanup**: Closes browser windows and resets permanent meetings when they end
 8. **Completion Tracking**: Marks meetings as completed to prevent duplicate joins
-
-## Example Usage Scenarios
-
-### Scenario 1: Join a Meeting Immediately
-
-```bash
-# Add a meeting
-zoom-joiner schedule add \
-  --title "Team Standup" \
-  --time "2026-01-20 09:00" \
-  --url "https://zoom.us/j/123456789?pwd=abc123"
-
-# Join it right now (no waiting)
-zoom-joiner join "Team Standup"
-
-# Or just see what meetings are available
-zoom-joiner join
-```
-
-### Scenario 2: Automatic Monitoring for Daily Standups
-
-```bash
-# Set up for recurring daily standups
-zoom-joiner config set-name "John Doe"
-zoom-joiner config set-audio muted
-zoom-joiner config set-advance 1
-
-# Add the meeting
-zoom-joiner schedule add \
-  --title "Daily Standup" \
-  --time "2026-01-20 09:00" \
-  --url "https://zoom.us/j/123456789?pwd=abc123"
-
-# Start monitoring
-zoom-joiner start
-```
-
-### Scenario 3: Import from Calendar
-
-```bash
-# Export your calendar to ICS format
-# Then load it into the tool
-zoom-joiner schedule load my-calendar.ics
-
-# Review loaded meetings
-zoom-joiner schedule list
-
-# Start monitoring
-zoom-joiner start
-```
-
-### Scenario 4: Multiple Meetings Per Day
-
-```bash
-# Load a CSV file with multiple meetings
-zoom-joiner schedule load daily-meetings.csv
-
-# Check what's scheduled
-zoom-joiner schedule list
-
-# Start monitoring in the background
-zoom-joiner start
-
-# Check status throughout the day
-zoom-joiner status
-
-# View join history
-zoom-joiner logs
-```
-
-### Scenario 5: Clean Up Old Meetings
-
-```bash
-# Remove past meetings from the schedule
-zoom-joiner schedule clear-past
-
-# Verify only future meetings remain
-zoom-joiner schedule list
-```
-
-### Scenario 6: View Meeting History
-
-```bash
-# View recent meeting history
-zoom-joiner history
-
-# View last 30 days
-zoom-joiner history --days 30
-
-# View history for a specific meeting
-zoom-joiner history --meeting "Daily Standup"
-```
-
-The history shows:
-- Meeting title
-- Join time and method (native/browser)
-- End time
-- Duration in minutes
 
 ## Configuration Files
 
@@ -348,7 +187,13 @@ The tool will join the first scheduled meeting and mark it as completed. You'll 
 
 ### Does this work on all operating systems?
 
-Yes, the tool is designed to work on macOS, Linux, and Windows. However, credential storage mechanisms vary by platform (macOS Keychain, GNOME Keyring, Windows Credential Manager).
+Yes, the tool is designed to work on macOS, Linux, and Windows. Platform-specific features:
+
+- **macOS**: Uses macOS Keychain for credential storage, `open` command for launching Zoom
+- **Linux**: Uses GNOME Keyring or KWallet for credentials, `xdg-open` for launching Zoom
+- **Windows**: Uses Windows Credential Manager (requires `pywin32` package, installed automatically), `start` command for launching Zoom
+
+The package automatically installs platform-specific dependencies during installation.
 
 ### Can I run this as a system service?
 
@@ -464,7 +309,9 @@ The detection happens automatically in the background while the monitoring servi
 - Check system keychain permissions
 - On macOS, grant keychain access when prompted in System Preferences
 - On Linux, ensure `gnome-keyring` or `kwallet` is installed
-- On Windows, credentials are stored in Windows Credential Manager
+- On Windows, ensure `pywin32` is installed: `pip install pywin32>=305`
+- On Windows, credentials are stored in Windows Credential Manager - you can verify them there
+- Try removing and re-adding credentials: `zoom-joiner creds remove` then `zoom-joiner creds set`
 
 ### Meetings not joining automatically
 
@@ -552,34 +399,6 @@ pytest --cov=zoom_joiner --cov-report=html
 pytest -k property
 ```
 
-### Project Structure
-
-```
-zoom-meeting-auto-joiner/
-├── src/
-│   └── zoom_joiner/
-│       ├── __init__.py
-│       ├── models.py              # Data models
-│       ├── config_manager.py      # Configuration management
-│       ├── credential_manager.py  # Secure credential storage
-│       ├── meeting_store.py       # Schedule storage
-│       ├── meeting_joiner.py      # Meeting join logic
-│       ├── meeting_monitor.py     # Background monitoring
-│       ├── meeting_history.py     # Meeting history tracking
-│       ├── process_monitor.py     # Process and session monitoring
-│       ├── parsers.py             # Schedule format parsers
-│       ├── zoom_utils.py          # Zoom URL utilities
-│       ├── logger.py              # Logging configuration
-│       └── cli.py                 # Command-line interface
-├── tests/                         # Test files
-├── pyproject.toml                 # Project configuration
-└── README.md                      # This file
-```
-
 ## License
 
 MIT License - See LICENSE file for details
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit issues or pull requests.
