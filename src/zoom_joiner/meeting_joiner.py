@@ -241,7 +241,9 @@ class MeetingJoiner:
             driver.get(web_url)
             
             # Wait and enter display name
-            print(f"Entering display name: {self.config.display_name}")
+            # Use meeting-specific display name if provided, otherwise use global config
+            display_name = meeting.display_name or self.config.display_name
+            print(f"Entering display name: {display_name}")
             wait = WebDriverWait(driver, 10)
             name_input = wait.until(
                 EC.presence_of_element_located((By.ID, "input-for-name"))
@@ -250,7 +252,7 @@ class MeetingJoiner:
             name_input.clear()
             time.sleep(0.3)
             # Type name character by character with small delays (more human-like)
-            for char in self.config.display_name:
+            for char in display_name:
                 name_input.send_keys(char)
                 time.sleep(0.1)
             

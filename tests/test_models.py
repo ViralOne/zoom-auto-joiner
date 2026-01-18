@@ -22,6 +22,7 @@ def valid_meeting_data(draw):
     zoom_url = draw(st.text(min_size=1, max_size=200).filter(lambda x: x.strip()))
     password = draw(st.one_of(st.none(), st.text(min_size=1, max_size=50)))
     completed = draw(st.booleans())
+    display_name = draw(st.one_of(st.none(), st.text(min_size=1, max_size=100).filter(lambda x: x.strip())))
     
     return {
         'id': meeting_id,
@@ -29,7 +30,8 @@ def valid_meeting_data(draw):
         'start_time': start_time,
         'zoom_url': zoom_url,
         'password': password,
-        'completed': completed
+        'completed': completed,
+        'display_name': display_name
     }
 
 
@@ -321,3 +323,41 @@ class TestConfigCreation:
         """Test that config rejects non-boolean auto_start."""
         with pytest.raises(TypeError, match="auto_start must be a boolean"):
             Config(display_name='Test User', auto_start='true')
+
+
+class TestMeetingDisplayName:
+    """Test meeting display_name feature."""
+    
+    def test_meeting_with_custom_display_name(self):
+        """Test that meeting can have a custom display name."""
+        meeting = Meeting(
+            id='test-123',
+            title='Client Call',
+            start_time=datetime.now(),
+            zoom_url='https://zoom.us/j/123',
+            display_name='John Smith'
+        )
+        assert meeting.display_name == 'John Smith'
+    
+    def test_meeting_without_display_name(self):
+        """Test that meeting can be created without display name."""
+        meeting = Meeting(
+            id='test-123',
+            title='Team Meeting',
+            start_time=datetime.now(),
+            zoom_url='https://zoom.us/j/123'
+        )
+        assert meeting.display_name is None
+    
+    def test_meeting_display_name_optional(self):
+        """Test that display_name is truly optional."""
+        meeting = Meeting(
+            id='test-123',
+            title='Daily Standup',
+            start_time=datetime.now(),
+            zoom_url='https://zoom.us/j/123',
+            password='abc123',
+            permanent=True
+        )
+        assert meeting.display_name is None
+        assert meeting.permanent is True

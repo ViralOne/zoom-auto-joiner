@@ -17,6 +17,7 @@ class Meeting:
         password: Optional meeting password
         completed: Whether the meeting has been joined
         permanent: If True, meeting won't be marked as completed (for recurring meetings)
+        display_name: Optional custom display name for this specific meeting (overrides global config)
     """
     id: str
     title: str
@@ -25,6 +26,7 @@ class Meeting:
     password: str | None = None
     completed: bool = False
     permanent: bool = False
+    display_name: str | None = None
     
     def __post_init__(self):
         """Validate required fields after initialization."""

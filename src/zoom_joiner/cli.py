@@ -290,12 +290,14 @@ def load_schedule(file_path):
 @click.option('--time', required=True, help='Start time (HH:MM for permanent, YYYY-MM-DD HH:MM for one-time)')
 @click.option('--url', required=True, help='Zoom meeting URL')
 @click.option('--password', help='Meeting password (optional)')
+@click.option('--name', help='Display name for this meeting (overrides global config)')
 @click.option('--permanent', is_flag=True, help='Make this a permanent meeting (never marked as completed)')
-def add_meeting(title, time, url, password, permanent):
+def add_meeting(title, time, url, password, name, permanent):
     """Add a meeting to the schedule.
     
     Use --permanent for recurring meetings that you want to join daily.
     For permanent meetings, you only need to specify the time (HH:MM).
+    Use --name to override the global display name for this specific meeting.
     
     Examples:
       # One-time meeting (needs full date)
@@ -303,6 +305,9 @@ def add_meeting(title, time, url, password, permanent):
       
       # Permanent/recurring meeting (only needs time)
       zoom-joiner schedule add --title "Daily Standup" --time "09:00" --url "https://zoom.us/j/123" --permanent
+      
+      # Meeting with custom display name
+      zoom-joiner schedule add --title "Client Call" --time "14:00" --url "https://zoom.us/j/123" --name "John Smith"
     """
     try:
         # Parse the time string
@@ -339,7 +344,8 @@ def add_meeting(title, time, url, password, permanent):
             zoom_url=url,
             password=password,
             completed=False,
-            permanent=permanent
+            permanent=permanent,
+            display_name=name
         )
         
         # Add to store
@@ -384,6 +390,8 @@ def list_meetings():
             click.echo(f"  URL: {meeting.zoom_url}")
             if meeting.password:
                 click.echo(f"  Password: {meeting.password}")
+            if meeting.display_name:
+                click.echo(f"  Display Name: {meeting.display_name}")
             click.echo(f"  ID: {meeting.id}")
         
         click.echo()

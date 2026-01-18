@@ -75,6 +75,14 @@ zoom-joiner schedule add \
   --title "Team Review" \
   --time "2026-01-20 14:00" \
   --url "https://zoom.us/j/987654321"
+
+# Add a meeting with a custom display name (overrides global config)
+zoom-joiner schedule add \
+  --title "Client Call" \
+  --time "14:00" \
+  --url "https://zoom.us/j/555555555" \
+  --name "John Smith" \
+  --permanent
 ```
 
 ### 4. Start the monitoring service OR join a meeting immediately
@@ -109,10 +117,19 @@ zoom-joiner stop
       "start_time": "2026-01-20T09:00:00",
       "zoom_url": "https://zoom.us/j/123456789?pwd=abc123",
       "password": "abc123"
+    },
+    {
+      "id": "meeting-2",
+      "title": "Client Call",
+      "start_time": "2026-01-20T14:00:00",
+      "zoom_url": "https://zoom.us/j/555555555",
+      "display_name": "John Smith"
     }
   ]
 }
 ```
+
+Note: The `display_name` field is optional and overrides the global display name for that specific meeting.
 
 ### CSV Format
 
@@ -217,6 +234,22 @@ zoom-joiner schedule add \
 ```
 
 Permanent meetings are never marked as completed, so you can join them repeatedly. They'll show up with a ♾️ symbol in the meeting list. You only need to specify the hour and minute - the tool automatically handles the date!
+
+### Can I use a different display name for specific meetings?
+
+Yes! Use the `--name` option when adding a meeting to override the global display name for that specific meeting:
+
+```bash
+# Use a different name for client calls
+zoom-joiner schedule add \
+  --title "Client Call" \
+  --time "14:00" \
+  --url "https://zoom.us/j/555555555" \
+  --name "John Smith" \
+  --permanent
+```
+
+If you don't specify `--name`, the meeting will use the global display name from your config (`zoom-joiner config set-name "Your Name"`). This is useful when you need to join meetings with different professional identities or client-facing names.
 
 ### Can I join a meeting immediately without waiting?
 
