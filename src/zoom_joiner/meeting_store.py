@@ -211,7 +211,9 @@ class MeetingStore:
                     zoom_url=meeting_data.get('zoom_url'),
                     password=meeting_data.get('password'),
                     completed=meeting_data.get('completed', False),
-                    permanent=meeting_data.get('permanent', False)
+                    permanent=meeting_data.get('permanent', False),
+                    display_name=meeting_data.get('display_name'),
+                    requires_auth=meeting_data.get('requires_auth', False)
                 )
                 self.meetings.append(meeting)
         
@@ -230,7 +232,9 @@ class MeetingStore:
                     'zoom_url': m.zoom_url,
                     'password': m.password,
                     'completed': m.completed,
-                    'permanent': m.permanent
+                    'permanent': m.permanent,
+                    'display_name': m.display_name,
+                    'requires_auth': m.requires_auth
                 }
                 for m in self.meetings
             ]

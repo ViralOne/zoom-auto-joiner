@@ -2,7 +2,7 @@
 
 import click
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from getpass import getpass
 
@@ -292,7 +292,8 @@ def load_schedule(file_path):
 @click.option('--password', help='Meeting password (optional)')
 @click.option('--name', help='Display name for this meeting (overrides global config)')
 @click.option('--permanent', is_flag=True, help='Make this a permanent meeting (never marked as completed)')
-def add_meeting(title, time, url, password, name, permanent):
+@click.option('--requires-auth', is_flag=True, help='Require Zoom authentication for this meeting')
+def add_meeting(title, time, url, password, name, permanent, requires_auth):
     """Add a meeting to the schedule.
     
     Use --permanent for recurring meetings that you want to join daily.
@@ -315,7 +316,6 @@ def add_meeting(title, time, url, password, name, permanent):
             # Try parsing as just time (HH:MM) for permanent meetings
             if ':' in time and len(time) <= 5:
                 # Just time provided (HH:MM)
-                from datetime import datetime
                 time_obj = datetime.strptime(time, "%H:%M").time()
                 # Use today's date with the specified time
                 now = datetime.now()
@@ -345,7 +345,8 @@ def add_meeting(title, time, url, password, name, permanent):
             password=password,
             completed=False,
             permanent=permanent,
-            display_name=name
+            display_name=name,
+            requires_auth=requires_auth
         )
         
         # Add to store
@@ -392,6 +393,13 @@ def list_meetings():
                 click.echo(f"  Password: {meeting.password}")
             if meeting.display_name:
                 click.echo(f"  Display Name: {meeting.display_name}")
+            
+            # Display authentication requirement
+            if meeting.requires_auth:
+                click.echo(f"  🔐 Authentication Required")
+            else:
+                click.echo(f"  ○ Public (No Auth)")
+            
             click.echo(f"  ID: {meeting.id}")
         
         click.echo()

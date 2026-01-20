@@ -18,6 +18,7 @@ class Meeting:
         completed: Whether the meeting has been joined
         permanent: If True, meeting won't be marked as completed (for recurring meetings)
         display_name: Optional custom display name for this specific meeting (overrides global config)
+        requires_auth: If True, attempt Zoom account sign-in when joining via browser
     """
     id: str
     title: str
@@ -27,6 +28,7 @@ class Meeting:
     completed: bool = False
     permanent: bool = False
     display_name: str | None = None
+    requires_auth: bool = False
     
     def __post_init__(self):
         """Validate required fields after initialization."""

@@ -240,6 +240,68 @@ class MeetingJoiner:
             print(f"Navigating to: {web_url}")
             driver.get(web_url)
             
+            # Conditional sign-in based on meeting.requires_auth
+            if meeting.requires_auth:
+                # Meeting requires authentication
+                if self.creds.has_credentials():
+                    # Credentials exist, attempt sign-in
+                    try:
+                        print("Meeting requires authentication, attempting sign-in...")
+                        
+                        # Navigate to Zoom sign-in page
+                        print("Navigating to Zoom sign-in page...")
+                        driver.get("https://zoom.us/signin")
+                        time.sleep(2)
+                        
+                        # Get credentials
+                        email, pwd = self.creds.get_credentials()
+                        
+                        # Wait for and enter email/phone
+                        wait = WebDriverWait(driver, 10)
+                        email_input = wait.until(
+                            EC.presence_of_element_located((By.ID, "email"))
+                        )
+                        print("Entering email...")
+                        email_input.clear()
+                        email_input.send_keys(email)
+                        time.sleep(0.5)
+                        
+                        # Click "Next" button
+                        next_button = driver.find_element(By.ID, "signin_btn_next")
+                        print("Clicking Next button...")
+                        next_button.click()
+                        time.sleep(2)
+                        
+                        # Wait for and enter password
+                        password_input = wait.until(
+                            EC.presence_of_element_located((By.ID, "password"))
+                        )
+                        print("Entering password...")
+                        password_input.clear()
+                        password_input.send_keys(pwd)
+                        time.sleep(0.5)
+                        
+                        # Click "Sign in" button
+                        sign_in_button = driver.find_element(By.ID, "js_btn_login")
+                        print("Clicking Sign in button...")
+                        sign_in_button.click()
+                        print("✓ Signed in with stored credentials")
+                        time.sleep(3)
+                        
+                        # Navigate back to meeting join page
+                        print(f"Navigating back to meeting: {web_url}")
+                        driver.get(web_url)
+                        time.sleep(2)
+                    except Exception as e:
+                        print(f"Warning: Sign-in failed but continuing: {e}")
+                else:
+                    # No credentials stored
+                    print("Warning: Meeting requires authentication but no credentials stored")
+                    print("Continuing without authentication...")
+            else:
+                # Meeting does not require authentication, skip sign-in
+                print("Meeting does not require authentication, skipping sign-in")
+            
             # Wait and enter display name
             # Use meeting-specific display name if provided, otherwise use global config
             display_name = meeting.display_name or self.config.display_name

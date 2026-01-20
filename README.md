@@ -52,12 +52,19 @@ zoom-joiner config set-advance 2
 zoom-joiner config set-method auto
 ```
 
-### 2. Store your Zoom credentials (optional)
+### 2. Store your Zoom credentials (optional, but recommended)
+
+Credentials are used to automatically sign into Zoom when joining meetings via browser. This is helpful for:
+- Meetings that require you to be logged into a Zoom account
+- Avoiding manual sign-in prompts
+- Accessing meetings restricted to authenticated users
 
 ```bash
 zoom-joiner creds set
 # You'll be prompted to enter your email and password
 ```
+
+**Note:** Credentials are stored securely in your system's keychain (macOS Keychain, Windows Credential Manager, or Linux Secret Service). They are only used when joining meetings via browser automation and a sign-in is required.
 
 ### 3. Add your meetings
 
@@ -188,7 +195,20 @@ All configuration and data files are stored in `~/.zoom-joiner/`:
 
 ### Can I use this without storing my Zoom credentials?
 
-Yes! Credentials are optional. If you don't store credentials, you may need to manually authenticate when joining meetings through the browser fallback.
+Yes! Credentials are optional. They are only used when:
+- Joining meetings via browser automation (not needed for native Zoom app)
+- The meeting requires you to be signed into a Zoom account
+- Zoom prompts for authentication
+
+If you don't store credentials:
+- Native Zoom app joins will work normally (Zoom app handles authentication)
+- Browser joins will work for public meetings
+- You may need to manually sign in for meetings requiring authentication
+
+To store credentials for automatic sign-in:
+```bash
+zoom-joiner creds set
+```
 
 ### How do I stop the service from running?
 
@@ -250,6 +270,33 @@ zoom-joiner schedule add \
 ```
 
 If you don't specify `--name`, the meeting will use the global display name from your config (`zoom-joiner config set-name "Your Name"`). This is useful when you need to join meetings with different professional identities or client-facing names.
+
+### How do stored credentials work?
+
+Stored credentials are used for automatic authentication when joining meetings via browser:
+
+**When credentials are used:**
+- Browser automation detects a sign-in prompt
+- Automatically enters your email and password
+- Signs you into Zoom before joining the meeting
+
+**When credentials are NOT needed:**
+- Native Zoom app joins (app handles its own authentication)
+- Public meetings that don't require sign-in
+- When you're already signed into Zoom in your browser
+
+**Security:**
+- Credentials are stored in your system's secure keychain
+- macOS: Keychain Access
+- Windows: Credential Manager
+- Linux: GNOME Keyring or KWallet
+
+**To manage credentials:**
+```bash
+zoom-joiner creds set      # Store credentials
+zoom-joiner creds status   # Check if stored
+zoom-joiner creds remove   # Delete credentials
+```
 
 ### Can I join a meeting immediately without waiting?
 
