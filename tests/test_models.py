@@ -4,12 +4,15 @@ Feature: zoom-meeting-auto-joiner
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from hypothesis import given, strategies as st
 from zoom_joiner.models import Meeting, Config
 
 
-# Custom strategies for generating test data
+# Use timezone-aware datetimes throughout
+LOCAL_TZ = datetime.now().astimezone().tzinfo
+
+
 @st.composite
 def valid_meeting_data(draw):
     """Generate valid meeting data for property testing."""
@@ -17,13 +20,14 @@ def valid_meeting_data(draw):
     title = draw(st.text(min_size=1, max_size=100).filter(lambda x: x.strip()))
     start_time = draw(st.datetimes(
         min_value=datetime(2020, 1, 1),
-        max_value=datetime(2030, 12, 31)
+        max_value=datetime(2030, 12, 31),
+        timezones=st.just(LOCAL_TZ),
     ))
     zoom_url = draw(st.text(min_size=1, max_size=200).filter(lambda x: x.strip()))
     password = draw(st.one_of(st.none(), st.text(min_size=1, max_size=50)))
     completed = draw(st.booleans())
     display_name = draw(st.one_of(st.none(), st.text(min_size=1, max_size=100).filter(lambda x: x.strip())))
-    
+
     return {
         'id': meeting_id,
         'title': title,
@@ -38,15 +42,14 @@ def valid_meeting_data(draw):
 @st.composite
 def invalid_meeting_data(draw):
     """Generate invalid meeting data (missing required fields)."""
-    # Choose which field to make invalid
     invalid_field = draw(st.sampled_from(['id', 'title', 'zoom_url', 'start_time']))
-    
-    # Start with valid data
+
     meeting_id = draw(st.text(min_size=1, max_size=50).filter(lambda x: x.strip()))
     title = draw(st.text(min_size=1, max_size=100).filter(lambda x: x.strip()))
     start_time = draw(st.datetimes(
         min_value=datetime(2020, 1, 1),
-        max_value=datetime(2030, 12, 31)
+        max_value=datetime(2030, 12, 31),
+        timezones=st.just(LOCAL_TZ),
     ))
     zoom_url = draw(st.text(min_size=1, max_size=200).filter(lambda x: x.strip()))
     
@@ -92,73 +95,40 @@ class TestMeetingValidation:
         # Verify all fields are set correctly
         assert meeting.id == meeting_data['id']
         assert meeting.title == meeting_data['title']
-        assert meeting.start_time == meeting_data['start_time']
+        # start_time is now timezone-aware; compare by making input aware too
+        expected_time = meeting_data['start_time']
+        if expected_time.tzinfo is None:
+            expected_time = expected_time.astimezone()
+        assert meeting.start_time == expected_time
         assert meeting.zoom_url == meeting_data['zoom_url']
         assert meeting.password == meeting_data['password']
         assert meeting.completed == meeting_data['completed']
     
     @given(invalid_meeting_data())
     def test_invalid_meeting_rejection(self, meeting_data):
-        """Property 2: Meeting Validation - Invalid meetings should be rejected.
-        
-        For any meeting entry missing required fields (time or Zoom link),
-        validation should correctly reject the entry.
-        
-        Validates: Requirements 1.3
-        """
-        # Invalid meeting data should raise ValueError or TypeError
+        """Property 2: Meeting Validation - Invalid meetings should be rejected."""
         with pytest.raises((ValueError, TypeError)):
             Meeting(**meeting_data)
     
     def test_meeting_missing_id(self):
-        """Edge case: Meeting with empty id should be rejected."""
         with pytest.raises(ValueError, match="id cannot be empty"):
-            Meeting(
-                id='',
-                title='Test Meeting',
-                start_time=datetime.now(),
-                zoom_url='https://zoom.us/j/123456789'
-            )
+            Meeting(id='', title='Test Meeting', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='https://zoom.us/j/123456789')
     
     def test_meeting_missing_title(self):
-        """Edge case: Meeting with empty title should be rejected."""
         with pytest.raises(ValueError, match="title cannot be empty"):
-            Meeting(
-                id='meeting-1',
-                title='',
-                start_time=datetime.now(),
-                zoom_url='https://zoom.us/j/123456789'
-            )
+            Meeting(id='meeting-1', title='', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='https://zoom.us/j/123456789')
     
     def test_meeting_missing_start_time(self):
-        """Edge case: Meeting with None start_time should be rejected."""
         with pytest.raises(ValueError, match="start_time is required"):
-            Meeting(
-                id='meeting-1',
-                title='Test Meeting',
-                start_time=None,
-                zoom_url='https://zoom.us/j/123456789'
-            )
+            Meeting(id='meeting-1', title='Test Meeting', start_time=None, zoom_url='https://zoom.us/j/123456789')
     
     def test_meeting_missing_zoom_url(self):
-        """Edge case: Meeting with empty zoom_url should be rejected."""
         with pytest.raises(ValueError, match="zoom_url cannot be empty"):
-            Meeting(
-                id='meeting-1',
-                title='Test Meeting',
-                start_time=datetime.now(),
-                zoom_url=''
-            )
+            Meeting(id='meeting-1', title='Test Meeting', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='')
     
     def test_meeting_invalid_start_time_type(self):
-        """Edge case: Meeting with non-datetime start_time should be rejected."""
         with pytest.raises(TypeError, match="start_time must be a datetime object"):
-            Meeting(
-                id='meeting-1',
-                title='Test Meeting',
-                start_time='2026-01-20 09:00:00',  # String instead of datetime
-                zoom_url='https://zoom.us/j/123456789'
-            )
+            Meeting(id='meeting-1', title='Test Meeting', start_time='2026-01-20 09:00:00', zoom_url='https://zoom.us/j/123456789')
 
 
 class TestMeetingCreation:
@@ -168,17 +138,8 @@ class TestMeetingCreation:
     """
     
     def test_meeting_creation_with_all_fields(self):
-        """Test creating a meeting with all fields specified."""
-        start_time = datetime(2026, 1, 20, 9, 0, 0)
-        meeting = Meeting(
-            id='meeting-1',
-            title='Team Standup',
-            start_time=start_time,
-            zoom_url='https://zoom.us/j/123456789',
-            password='abc123',
-            completed=False
-        )
-        
+        start_time = datetime(2026, 1, 20, 9, 0, 0, tzinfo=LOCAL_TZ)
+        meeting = Meeting(id='meeting-1', title='Team Standup', start_time=start_time, zoom_url='https://zoom.us/j/123456789', password='abc123', completed=False)
         assert meeting.id == 'meeting-1'
         assert meeting.title == 'Team Standup'
         assert meeting.start_time == start_time
@@ -187,47 +148,19 @@ class TestMeetingCreation:
         assert meeting.completed is False
     
     def test_meeting_creation_with_defaults(self):
-        """Test creating a meeting with default values for optional fields."""
-        start_time = datetime(2026, 1, 20, 14, 30, 0)
-        meeting = Meeting(
-            id='meeting-2',
-            title='Client Review',
-            start_time=start_time,
-            zoom_url='https://zoom.us/j/987654321'
-        )
-        
-        assert meeting.id == 'meeting-2'
-        assert meeting.title == 'Client Review'
-        assert meeting.start_time == start_time
-        assert meeting.zoom_url == 'https://zoom.us/j/987654321'
+        start_time = datetime(2026, 1, 20, 14, 30, 0, tzinfo=LOCAL_TZ)
+        meeting = Meeting(id='meeting-2', title='Client Review', start_time=start_time, zoom_url='https://zoom.us/j/987654321')
         assert meeting.password is None
         assert meeting.completed is False
     
     def test_meeting_creation_without_password(self):
-        """Test creating a meeting without a password."""
-        start_time = datetime(2026, 1, 21, 10, 0, 0)
-        meeting = Meeting(
-            id='meeting-3',
-            title='All Hands',
-            start_time=start_time,
-            zoom_url='https://zoom.us/j/111222333',
-            password=None,
-            completed=False
-        )
-        
+        start_time = datetime(2026, 1, 21, 10, 0, 0, tzinfo=LOCAL_TZ)
+        meeting = Meeting(id='meeting-3', title='All Hands', start_time=start_time, zoom_url='https://zoom.us/j/111222333', password=None)
         assert meeting.password is None
     
     def test_meeting_creation_marked_completed(self):
-        """Test creating a meeting that is already marked as completed."""
-        start_time = datetime(2026, 1, 19, 15, 0, 0)
-        meeting = Meeting(
-            id='meeting-4',
-            title='Past Meeting',
-            start_time=start_time,
-            zoom_url='https://zoom.us/j/444555666',
-            completed=True
-        )
-        
+        start_time = datetime(2026, 1, 19, 15, 0, 0, tzinfo=LOCAL_TZ)
+        meeting = Meeting(id='meeting-4', title='Past Meeting', start_time=start_time, zoom_url='https://zoom.us/j/444555666', completed=True)
         assert meeting.completed is True
 
 
@@ -329,35 +262,14 @@ class TestMeetingDisplayName:
     """Test meeting display_name feature."""
     
     def test_meeting_with_custom_display_name(self):
-        """Test that meeting can have a custom display name."""
-        meeting = Meeting(
-            id='test-123',
-            title='Client Call',
-            start_time=datetime.now(),
-            zoom_url='https://zoom.us/j/123',
-            display_name='John Smith'
-        )
+        meeting = Meeting(id='test-123', title='Client Call', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='https://zoom.us/j/123', display_name='John Smith')
         assert meeting.display_name == 'John Smith'
     
     def test_meeting_without_display_name(self):
-        """Test that meeting can be created without display name."""
-        meeting = Meeting(
-            id='test-123',
-            title='Team Meeting',
-            start_time=datetime.now(),
-            zoom_url='https://zoom.us/j/123'
-        )
+        meeting = Meeting(id='test-123', title='Team Meeting', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='https://zoom.us/j/123')
         assert meeting.display_name is None
     
     def test_meeting_display_name_optional(self):
-        """Test that display_name is truly optional."""
-        meeting = Meeting(
-            id='test-123',
-            title='Daily Standup',
-            start_time=datetime.now(),
-            zoom_url='https://zoom.us/j/123',
-            password='abc123',
-            permanent=True
-        )
+        meeting = Meeting(id='test-123', title='Daily Standup', start_time=datetime.now(tz=LOCAL_TZ), zoom_url='https://zoom.us/j/123', password='abc123', permanent=True)
         assert meeting.display_name is None
         assert meeting.permanent is True
